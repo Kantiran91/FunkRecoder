@@ -99,7 +99,11 @@ class MainWindow(QMainWindow):
 
     def _install_hotkeys(self) -> None:
         old = getattr(self, "hotkeys", None)
-        if old: old.stop()
+        if old and not old.stop():
+            self.statusBar().showMessage(
+                "Globale Hotkeys konnten nicht neu gestartet werden; FunkRecoder läuft weiter.", 8000
+            )
+            return
         self.hotkeys = GlobalHotkeys(
             self.config.hotkey_toggle, self.config.hotkey_copy,
             self.hotkey_toggle.emit, self.hotkey_copy.emit,
@@ -171,13 +175,17 @@ class MainWindow(QMainWindow):
 
     def settings(self) -> None:
         was_persisting = self.config.save_history
+        previous_hotkeys = (self.config.hotkey_toggle, self.config.hotkey_copy)
         if SettingsDialog(self.config, self).exec():
             if self.config.save_history and not was_persisting: self.store = TranscriptStore()
             elif was_persisting and not self.config.save_history:
                 if self.store: self.store.close()
                 self.store = None
             set_windows_autostart(self.config.autostart)
-            self._install_hotkeys(); self._apply_theme()
+            current_hotkeys = (self.config.hotkey_toggle, self.config.hotkey_copy)
+            if current_hotkeys != previous_hotkeys:
+                self._install_hotkeys()
+            self._apply_theme()
             self.statusBar().showMessage("Einstellungen übernommen; Audio-/Modelländerungen gelten ab der nächsten Aufnahme.", 6000)
 
     def _state(self, active: bool, status: str) -> None:
