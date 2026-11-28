@@ -1,0 +1,5 @@
+Metadata-Version: 2.4
+Name: localvoice
+Version: 1.0.0
+Summary: Lokale deutsche Live-Sprachtranskription
+Requires-Python: <3.13,>=3.10

@@ -1,0 +1,10 @@
+PySide6>=6.7,<7
+faster-whisper>=1.1,<2
+ctranslate2>=4.5,<5
+sounddevice>=0.5,<1
+numpy>=1.26,<3
+silero-vad>=5.1,<7
+onnxruntime>=1.16,<2
+torch>=2.2,<3
+pynput>=1.7,<2
+huggingface-hub>=0.26,<2

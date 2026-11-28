@@ -1,0 +1,49 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "FunkRecoder: Umgebung einrichten",
+      "type": "shell",
+      "command": "python3.13 -m venv .venv && .venv/bin/python -m pip install --upgrade pip && .venv/bin/python -m pip install -r requirements-dev.txt",
+      "windows": {
+        "command": "py -3.11 -m venv .venv; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; .venv\\Scripts\\python.exe -m pip install --upgrade pip; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; .venv\\Scripts\\python.exe -m pip install -r requirements-dev.txt",
+        "options": { "shell": { "executable": "powershell.exe", "args": ["-NoProfile", "-Command"] } }
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "FunkRecoder: Starten",
+      "type": "shell",
+      "command": ".venv/bin/python -m localvoice",
+      "windows": { "command": ".venv\\Scripts\\python.exe -m localvoice" },
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "FunkRecoder: Tests",
+      "type": "shell",
+      "command": ".venv/bin/python -m pytest -q",
+      "windows": { "command": ".venv\\Scripts\\python.exe -m pytest -q" },
+      "options": { "cwd": "${workspaceFolder}" },
+      "group": { "kind": "test", "isDefault": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "FunkRecoder: Modell small herunterladen",
+      "type": "shell",
+      "command": ".venv/bin/python download_model.py small",
+      "windows": { "command": ".venv\\Scripts\\python.exe download_model.py small" },
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "FunkRecoder: Windows-EXE bauen",
+      "type": "shell",
+      "windows": { "command": "build.bat" },
+      "linux": { "command": "echo 'Der Windows-Build muss unter Windows ausgeführt werden.'" },
+      "osx": { "command": "echo 'Der Windows-Build muss unter Windows ausgeführt werden.'" },
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    }
+  ]
+}
