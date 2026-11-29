@@ -10,7 +10,7 @@ def test_baden_wuerttemberg_organization_keywords():
     assert plan.detect_organization("Äskulap Karlsruhe 1/83-1") == "Deutsches Rotes Kreuz"
     assert plan.detect_organization("Christoph 41") == "Rettungshubschrauber"
     assert "Florian" in plan.hotwords()
-    assert "Feuerwehr" in plan.hotwords()
+    assert "Feuerwehr" not in plan.hotwords()
     matches = plan.find_tactical_identifiers("Rotkreuz Stuttgart 1/83-1 Rettungswagen")
     assert any(item.number == "83" and item.scope == "rettungsdienst" for item in matches)
 

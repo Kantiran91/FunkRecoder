@@ -153,7 +153,10 @@ class SpeechSegmenter(threading.Thread):
             self.output.put(InferenceTask("error", np.empty(0, np.float32), datetime.now(), 0))
 
     def _put_preview(self, task: InferenceTask) -> None:
-        # Preview is expendable: finals never wait behind a full queue.
+        # Keep at most one pending preview. Growing utterances are increasingly
+        # expensive to transcribe and must not build a backlog behind inference.
+        if not self.output.empty():
+            return
         try:
             self.output.put_nowait(task)
         except queue.Full:
@@ -161,6 +164,18 @@ class SpeechSegmenter(threading.Thread):
 
     def _put_final(self, parts: list[np.ndarray], started: datetime, sequence: int) -> None:
         audio = np.concatenate(parts)
+        # A final result supersedes every queued preview. Preserve already
+        # finalized utterances but discard expendable preview work.
+        retained: list[InferenceTask] = []
+        while True:
+            try:
+                queued = self.output.get_nowait()
+                if queued.kind == "final":
+                    retained.append(queued)
+            except queue.Empty:
+                break
+        for queued in retained:
+            self.output.put(queued)
         while True:
             try:
                 self.output.put(InferenceTask("final", audio, started, sequence), timeout=0.2)

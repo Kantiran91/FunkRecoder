@@ -1,6 +1,6 @@
 import numpy as np
 
-from localvoice.transcriber import WhisperWorker
+from localvoice.transcriber import GENERAL_RADIO_HOTWORDS, WhisperWorker, select_hotwords
 
 
 class Segment:
@@ -20,3 +20,14 @@ def test_transcribe_joins_segments_and_sets_german():
     assert model.kwargs["language"] == "de"
     assert model.kwargs["beam_size"] == 5
     assert model.kwargs["hotwords"] == "Florian, Rotkreuz"
+
+
+def test_hotwords_are_normalized_deduplicated_and_bounded():
+    selected = select_hotwords([" Florian ", "florian", "Rotkreuz", "", "Leitstelle"], max_terms=2)
+    assert selected == ["Leitstelle", "Rotkreuz"]
+
+
+def test_general_radio_vocabulary_contains_control_words():
+    assert "kommen" in GENERAL_RADIO_HOTWORDS
+    assert "Ende" in GENERAL_RADIO_HOTWORDS
+    assert "verstanden" in GENERAL_RADIO_HOTWORDS

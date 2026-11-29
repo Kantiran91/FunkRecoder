@@ -14,7 +14,7 @@ from .config import AppConfig
 from .config import data_dir
 from .models import TranscriptSegment
 from .radio_plan import RadioPlan
-from .transcriber import WhisperWorker
+from .transcriber import GENERAL_RADIO_HOTWORDS, WhisperWorker, select_hotwords
 
 
 class RecordingController(QObject):
@@ -146,22 +146,9 @@ class RecordingController(QObject):
     def _build_hotwords(self) -> str:
         directory = CallsignDirectory.load(data_dir() / "callsigns.json")
         plan = RadioPlan.load(self.config.radio_region, data_dir() / "radio_plans")
-        unique: dict[str, str] = {}
-        for term in (*directory.hotwords(), *plan.hotwords()):
-            cleaned = " ".join(term.split()).strip(" ,.;")
-            if cleaned:
-                unique.setdefault(cleaned.casefold(), cleaned)
-        # Whisper prompts have a finite token budget. Prefer the longest, most
-        # distinctive terms and cap the final hint string conservatively.
-        terms = sorted(unique.values(), key=lambda value: (-len(value), value.casefold()))
-        selected: list[str] = []
-        length = 0
-        for term in terms:
-            added = len(term) + (2 if selected else 0)
-            if len(selected) >= 200 or length + added > 2000:
-                continue
-            selected.append(term); length += added
-        return ", ".join(selected)
+        return ", ".join(select_hotwords([
+            *GENERAL_RADIO_HOTWORDS, *directory.hotwords(), *plan.hotwords()
+        ]))
 
     def _status(self, message: str) -> None:
         self.state_changed.emit(self.recording, message)

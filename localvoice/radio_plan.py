@@ -81,8 +81,12 @@ class RadioPlan:
         return ""
 
     def hotwords(self) -> list[str]:
-        """Return state-specific callsigns and organization names as ASR hints."""
-        return [term for item in self.keywords for term in (item.keyword, item.organization) if term]
+        """Return distinctive state-specific callsigns as ASR hints.
+
+        Full organization names are deliberately excluded: long generic phrases
+        can over-bias Whisper and cause repeated hallucinated output.
+        """
+        return [item.keyword for item in self.keywords if item.keyword]
 
     def find_tactical_identifiers(self, text: str) -> list[TacticalIdentifier]:
         normalized = text.casefold()

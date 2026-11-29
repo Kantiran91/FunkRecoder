@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import QSize, Qt, Signal
+from PySide6.QtCore import QRect, QSize, Qt, Signal
 from PySide6.QtGui import QAction, QColor, QCloseEvent, QIcon, QPalette
 from PySide6.QtWidgets import (
     QApplication, QComboBox, QFileDialog, QHBoxLayout, QHeaderView, QInputDialog, QLabel, QLineEdit,
@@ -22,11 +22,18 @@ from .storage import TranscriptStore, export_segments
 class WrappingTextDelegate(QStyledItemDelegate):
     """Lets long transcript text increase the row height instead of being clipped."""
 
+    def initStyleOption(self, option: QStyleOptionViewItem, index) -> None:  # type: ignore[override]
+        super().initStyleOption(option, index)
+        option.features |= QStyleOptionViewItem.WrapText
+        option.textElideMode = Qt.ElideNone
+
     def sizeHint(self, option: QStyleOptionViewItem, index) -> QSize:  # type: ignore[override]
         size = super().sizeHint(option, index)
         if index.column() != 3:
             return size
-        width = max(120, option.rect.width() - 12)
+        view = self.parent()
+        column_width = view.columnWidth(3) if isinstance(view, QTreeWidget) else option.rect.width()
+        width = max(120, column_width - 16)
         bounds = option.fontMetrics.boundingRect(
             0, 0, width, 10_000, Qt.TextWordWrap, str(index.data() or "")
         )
@@ -36,6 +43,18 @@ class WrappingTextDelegate(QStyledItemDelegate):
 class ReadOnlyDelegate(QStyledItemDelegate):
     def createEditor(self, parent, option, index):  # type: ignore[override]
         return None
+
+    def sizeHint(self, option: QStyleOptionViewItem, index) -> QSize:  # type: ignore[override]
+        size = super().sizeHint(option, index)
+        if index.column() != 0:
+            return size
+        view = self.parent()
+        width = max(120, view.columnWidth(3) - 16) if isinstance(view, QTreeWidget) else 120
+        message = str(index.sibling(index.row(), 3).data() or "")
+        bounds = option.fontMetrics.boundingRect(
+            QRect(0, 0, width, 10_000), Qt.TextWordWrap, message
+        )
+        return QSize(size.width(), max(size.height(), bounds.height() + 12))
 
 
 class MainWindow(QMainWindow):
@@ -90,16 +109,21 @@ class MainWindow(QMainWindow):
         layout.addLayout(controls)
         self.table = QTreeWidget()
         self.table.setColumnCount(6)
-        self.table.setHeaderLabels(["Uhrzeit", "Sender", "Empfänger", "Nachricht", "Besondere Formen", ""])
+        self.table.setHeaderLabels(["Uhrzeit", "Sender", "Empfänger", "Nachricht", "Form", ""])
         self.table.setSelectionMode(QTreeWidget.ExtendedSelection)
         self.table.setAlternatingRowColors(True)
         self.table.setWordWrap(True)
         self.table.setItemDelegateForColumn(3, WrappingTextDelegate(self.table))
         for column in (0, 4, 5):
             self.table.setItemDelegateForColumn(column, ReadOnlyDelegate(self.table))
-        header = self.table.header(); header.setSectionResizeMode(3, QHeaderView.Stretch)
-        for column in (0, 1, 2, 4): header.setSectionResizeMode(column, QHeaderView.ResizeToContents)
+        header = self.table.header(); header.setStretchLastSection(False)
+        header.setSectionResizeMode(3, QHeaderView.Stretch)
+        for column in (0, 1, 2): header.setSectionResizeMode(column, QHeaderView.ResizeToContents)
+        header.setSectionResizeMode(4, QHeaderView.Fixed); self.table.setColumnWidth(4, 88)
         header.setSectionResizeMode(5, QHeaderView.Fixed); self.table.setColumnWidth(5, 34)
+        header.sectionResized.connect(
+            lambda column, _old, _new: self._update_message_heights() if column == 3 else None
+        )
         self.original_table = QTreeWidget(); self.original_table.setColumnCount(2)
         self.original_table.setHeaderLabels(["Uhrzeit", "Text"]); self.original_table.setWordWrap(True)
         self.original_table.header().setSectionResizeMode(0, QHeaderView.ResizeToContents)
@@ -151,9 +175,11 @@ class MainWindow(QMainWindow):
         self.segments.append(segment)
         self.table.blockSignals(True)
         is_comment = segment.system_type == SystemType.COMMENT
+        icons, description = self._special_forms_display(segment)
         item = QTreeWidgetItem([segment.time_text, "" if is_comment else segment.sender,
-                                "" if is_comment else segment.recipient, segment.content,
-                                ", ".join(form.value for form in segment.special_forms), ""])
+                                "" if is_comment else segment.recipient, segment.content, icons, ""])
+        item.setTextAlignment(4, Qt.AlignCenter)
+        item.setToolTip(4, description or "Keine besondere Form")
         item.setData(0, Qt.UserRole, segment)
         item.setFlags(item.flags() | Qt.ItemIsEditable)
         self.table.addTopLevelItem(item)
@@ -162,6 +188,7 @@ class MainWindow(QMainWindow):
         original.setData(0, Qt.UserRole, segment); original.setFlags(original.flags() & ~Qt.ItemIsEditable)
         self.original_table.addTopLevelItem(original)
         self.table.blockSignals(False)
+        self._update_message_heights()
         self._filter(self.search.text())
         if self.config.auto_scroll: self.table.scrollToBottom()
 
@@ -194,9 +221,41 @@ class MainWindow(QMainWindow):
         else:
             button.setIcon(icon)
         button.setToolTip("Text kopieren")
-        button.setFlat(True); button.setFixedSize(28, 28)
+        button.setFlat(True); button.setFixedWidth(28); button.setMinimumHeight(28)
         button.clicked.connect(lambda _checked=False, row=item: QApplication.clipboard().setText(row.text(3)))
         self.table.setItemWidget(item, 5, button)
+
+    @staticmethod
+    def _special_forms_display(segment: RadioTransmission) -> tuple[str, str]:
+        symbols = {
+            "Lagemeldung": "◎",
+            "Frage": "?",
+            "Auftrag": "→",
+            "Rückmeldung": "↩",
+            "Bestätigung": "✓",
+            "Dringlichkeit": "!",
+        }
+        labels = [form.value for form in segment.special_forms]
+        return "  ".join(symbols.get(label, "•") for label in labels), ", ".join(labels)
+
+    def _update_message_heights(self) -> None:
+        if not hasattr(self, "table"):
+            return
+        width = max(120, self.table.columnWidth(3) - 16)
+        metrics = self.table.fontMetrics()
+        for row in range(self.table.topLevelItemCount()):
+            item = self.table.topLevelItem(row)
+            bounds = metrics.boundingRect(
+                QRect(0, 0, width, 10_000), Qt.TextWordWrap, item.text(3)
+            )
+            height = max(28, bounds.height() + 12)
+            # QTreeView derives the row height from its first column.
+            item.setSizeHint(0, QSize(0, height))
+            item.setSizeHint(3, QSize(0, height))
+            copy_button = self.table.itemWidget(item, 5)
+            if copy_button:
+                copy_button.setFixedHeight(height)
+        self.table.doItemsLayout()
 
     def _item_changed(self, item: QTreeWidgetItem, column: int) -> None:
         segment = item.data(0, Qt.UserRole)
@@ -205,6 +264,7 @@ class MainWindow(QMainWindow):
         elif column == 2: segment.recipient, segment.recipient_locked = item.text(2), True
         elif column == 3:
             segment.content, segment.content_locked = item.text(3), True
+            self._update_message_heights()
         else: return
         segment.source = "manual"
         if self.store: self.store.update_transmission(segment)
@@ -255,15 +315,20 @@ class MainWindow(QMainWindow):
             self.segments.append(item)
             self.table.blockSignals(True)
             is_comment = item.system_type == SystemType.COMMENT
+            icons, description = self._special_forms_display(item)
             child = QTreeWidgetItem([item.time_text, "" if is_comment else item.sender,
                                      "" if is_comment else item.recipient, item.content,
-                                     ", ".join(form.value for form in item.special_forms), ""])
+                                     icons, ""])
+            child.setTextAlignment(4, Qt.AlignCenter)
+            child.setToolTip(4, description or "Keine besondere Form")
             child.setData(0, Qt.UserRole, item); child.setFlags(child.flags() | Qt.ItemIsEditable)
             self.table.addTopLevelItem(child)
             self._add_copy_button(child)
             original = QTreeWidgetItem([item.time_text, item.original_text]); original.setData(0, Qt.UserRole, item)
             original.setFlags(original.flags() & ~Qt.ItemIsEditable); self.original_table.addTopLevelItem(original)
             self.table.blockSignals(False)
+        self._update_message_heights()
+        self._filter(self.search.text())
         self.statusBar().showMessage("Neu analysiert; manuell geschützte Felder wurden beibehalten.", 6000)
 
     def settings(self) -> None:

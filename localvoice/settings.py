@@ -7,13 +7,15 @@ import sounddevice as sd
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout, QHBoxLayout,
-    QLabel, QLineEdit, QMessageBox, QPushButton, QSpinBox, QTabWidget, QTableWidget,
+    QLabel, QLineEdit, QMessageBox, QPlainTextEdit, QPushButton, QSpinBox, QTabWidget, QTableWidget,
     QTableWidgetItem,
     QVBoxLayout, QWidget,
 )
 
 from .config import AppConfig, data_dir
 from .radio_plan import available_regions
+from .radio_plan import RadioPlan
+from .transcriber import GENERAL_RADIO_HOTWORDS, select_hotwords
 
 
 class SettingsDialog(QDialog):
@@ -259,6 +261,15 @@ class SettingsDialog(QDialog):
         remove_pair.clicked.connect(self._remove_callsign_rows)
         controls.addWidget(add_pair); controls.addWidget(remove_pair); controls.addStretch()
         layout.addLayout(controls)
+        self.hotword_count = QLabel()
+        layout.addWidget(self.hotword_count)
+        self.active_hotwords = QPlainTextEdit(); self.active_hotwords.setReadOnly(True)
+        self.active_hotwords.setMaximumHeight(150)
+        self.active_hotwords.setPlaceholderText("Keine aktiven Hotwords")
+        layout.addWidget(self.active_hotwords)
+        self.callsigns.cellChanged.connect(self._refresh_hotwords)
+        self.radio_region.currentIndexChanged.connect(self._refresh_hotwords)
+        self._refresh_hotwords()
         return page
 
     def _add_callsign_row(self, alias: str = "", name: str = "") -> None:
@@ -275,6 +286,22 @@ class SettingsDialog(QDialog):
             self.callsigns.removeRow(row)
         if self.callsigns.rowCount() == 0:
             self._add_callsign_row()
+        self._refresh_hotwords()
+
+    def _refresh_hotwords(self, *_args) -> None:
+        if not hasattr(self, "active_hotwords"):
+            return
+        terms: list[str] = []
+        for row in range(self.callsigns.rowCount()):
+            for column in (0, 1):
+                item = self.callsigns.item(row, column)
+                if item:
+                    terms.append(item.text())
+        region = str(self.radio_region.currentData() or "")
+        plan = RadioPlan.load(region, data_dir() / "radio_plans")
+        selected = select_hotwords([*GENERAL_RADIO_HOTWORDS, *terms, *plan.hotwords()])
+        self.hotword_count.setText(f"Aktive Hotwords ({len(selected)})")
+        self.active_hotwords.setPlainText("\n".join(selected))
 
     def _save(self) -> None:
         self.config.microphone = str(self.microphone.currentData())

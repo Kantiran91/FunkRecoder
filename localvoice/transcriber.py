@@ -11,6 +11,46 @@ from .audio import InferenceTask, SAMPLE_RATE
 
 log = logging.getLogger(__name__)
 
+GENERAL_RADIO_HOTWORDS = (
+    "kommen",
+    "Ende",
+    "von",
+    "hier",
+    "verstanden",
+    "wiederholen",
+    "ich wiederhole",
+    "berichtigen",
+    "ich berichtige",
+    "warten",
+    "Frage",
+    "buchstabieren",
+    "positiv",
+    "negativ",
+    "Blitz",
+    "Mayday",
+    "Lagemeldung",
+    "Rückmeldung",
+)
+
+
+def select_hotwords(terms: list[str], max_terms: int = 80,
+                    max_characters: int = 800) -> list[str]:
+    """Normalize, deduplicate and bound speech-recognition hint terms."""
+    unique: dict[str, str] = {}
+    for term in terms:
+        cleaned = " ".join(term.split()).strip(" ,.;")
+        if cleaned:
+            unique.setdefault(cleaned.casefold(), cleaned)
+    candidates = sorted(unique.values(), key=lambda value: (-len(value), value.casefold()))
+    selected: list[str] = []
+    length = 0
+    for term in candidates:
+        added = len(term) + (2 if selected else 0)
+        if len(selected) >= max_terms or length + added > max_characters:
+            continue
+        selected.append(term); length += added
+    return selected
+
 
 def resolve_device(requested: str) -> tuple[str, str]:
     if requested in ("cpu", "cuda"):
