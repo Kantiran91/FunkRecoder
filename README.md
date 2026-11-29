@@ -9,6 +9,11 @@ FunkRecoder ist eine Desktopanwendung für kontinuierliche, vollständig lokale 
 - Whisper `small` als Standard; `tiny`, `base`, `medium`, `large-v3`, Distil-Modelle oder eine lokale Modell-Quelle
 - automatische CUDA-Erkennung und CPU/INT8-Fallback
 - editierbare Tabelle, Mehrfachauswahl, Suche, Kopieren, Löschen und automatisches Scrollen
+- lokale FwDV-800/810-orientierte Auswertung von Sender, Empfänger und Nachricht
+- getrennte Ansichten für die regelbasierte Auswertung und das unveränderte Originaltranskript
+- Erkennung von allgemeinem Funk, mündlichen Kommentaren und besonderen Nachrichtenformen
+- nach Bundesland und Organisation strukturierte, erweiterbare Funkrufnamenpläne
+- lokales Rufnamenverzeichnis sowie optionales GGUF-Analysemodell für unklare Übertragungen
 - TXT-, CSV- und JSON-Export; optionale SQLite-Speicherung im App-Datenordner
 - System-Tray, globale konfigurierbare Hotkeys und optionaler Windows-Autostart
 - getrennte Threads für PortAudio, VAD und Whisper; begrenzte Queues verhindern unkontrollierten Speicheranstieg
@@ -47,6 +52,23 @@ Danach funktioniert die Erkennung offline, solange der Cache nicht gelöscht und
 2. **Aufnahme starten** drücken. Die Modellinitialisierung beim ersten Mal abwarten.
 3. Während des Sprechens erscheint der vorläufige Text. Nach einer Pause wird ein editierbarer Abschnitt angelegt.
 4. Abschnitte einzeln oder gemeinsam kopieren, suchen, bearbeiten oder exportieren.
+
+Unter **Einstellungen → Audio & Erkennung** wird das Bundesland für den passenden
+Funkrufnamenplan gewählt. Der Tab **Auswertung** zeigt Uhrzeit, Sender, Empfänger,
+Nachricht und besondere Formen und lässt sich nach allgemeinem Funk oder mündlichen
+Kommentaren filtern. Der Tab **Original-Transkription** enthält ausschließlich Uhrzeit und
+unveränderten Whisper-Text. Beide Fassungen bleiben für den Export erhalten.
+
+Rufnamen und häufige Erkennungsvarianten können unter **Einstellungen → Rufnamen**
+lokal gepflegt werden. Die regelbasierte Analyse benötigt kein weiteres Modell. Für den
+optionalen GGUF-Fallback muss `llama-cpp-python` in der Laufzeitumgebung installiert und
+unter **Einstellungen → Modell** eine lokale GGUF-Datei ausgewählt werden.
+
+GGUF-Modelle können auch direkt im Modell-Tab nachgeladen werden. Dafür steht ein
+kompaktes Llama-3.2-1B-Preset bereit; alternativ können Repository und Dateiname eines
+anderen Hugging-Face-GGUF-Modells eingetragen werden. Der Download läuft im Hintergrund,
+wird im App-Datenordner unter `models` abgelegt und nach erfolgreichem Abschluss
+automatisch als lokales Analysemodell aktiviert.
 
 Standard-Hotkeys sind `Strg+Alt+R` für Start/Stopp und `Strg+Alt+C` zum Kopieren des letzten Abschnitts. Unter macOS muss dem Terminal bzw. der App für globale Hotkeys gegebenenfalls Bedienungshilfen-Zugriff erteilt werden. Aufnahmeberechtigung für das Mikrofon ist auf macOS ebenfalls erforderlich.
 

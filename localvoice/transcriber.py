@@ -29,12 +29,14 @@ class WhisperWorker(threading.Thread):
     def __init__(self, tasks: queue.Queue[InferenceTask], model_name: str, device: str,
                  compute_type: str, on_preview: Callable[[str], None],
                  on_final: Callable[[InferenceTask, str], None],
-                 on_status: Callable[[str], None], on_error: Callable[[str], None]) -> None:
+                 on_status: Callable[[str], None], on_error: Callable[[str], None],
+                 hotwords: str = "") -> None:
         super().__init__(name="whisper-inference", daemon=True)
         self.tasks, self.model_name = tasks, model_name
         self.requested_device, self.compute_type = device, compute_type
         self.on_preview, self.on_final = on_preview, on_final
         self.on_status, self.on_error = on_status, on_error
+        self.hotwords = hotwords
         self._stop_event = threading.Event()
 
     def stop_when_drained(self) -> None:
@@ -68,7 +70,7 @@ class WhisperWorker(threading.Thread):
                     queued.sequence == task.sequence for queued in list(self.tasks.queue)
                 ):
                     continue
-                text = self._transcribe(model, task.audio, task.kind == "final")
+                text = self._transcribe(model, task.audio, task.kind == "final", self.hotwords)
                 if task.kind == "preview":
                     self.on_preview(text)
                 elif text:
@@ -79,10 +81,11 @@ class WhisperWorker(threading.Thread):
             self.on_error(f"Transkription fehlgeschlagen: {exc}")
 
     @staticmethod
-    def _transcribe(model: object, audio: np.ndarray, final: bool) -> str:
+    def _transcribe(model: object, audio: np.ndarray, final: bool, hotwords: str = "") -> str:
         segments, _info = model.transcribe(
             audio, language="de", task="transcribe", beam_size=5 if final else 1,
             best_of=5 if final else 1, temperature=0.0, vad_filter=False,
             condition_on_previous_text=False, word_timestamps=False,
+            hotwords=hotwords or None,
         )
         return " ".join(segment.text.strip() for segment in segments if segment.text.strip()).strip()

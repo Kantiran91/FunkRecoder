@@ -2,21 +2,40 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import QItemSelectionModel, Qt, Signal
+from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtGui import QAction, QColor, QCloseEvent, QIcon, QPalette
 from PySide6.QtWidgets import (
-    QApplication, QFileDialog, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
-    QMainWindow, QMenu, QMessageBox, QProgressBar, QPushButton, QStyle,
-    QSystemTrayIcon, QTableWidget, QTableWidgetItem, QToolBar, QVBoxLayout, QWidget,
+    QApplication, QComboBox, QFileDialog, QHBoxLayout, QHeaderView, QInputDialog, QLabel, QLineEdit,
+    QMainWindow, QMenu, QMessageBox, QProgressBar, QPushButton, QStyle, QStyledItemDelegate,
+    QStyleOptionViewItem, QSystemTrayIcon, QTabWidget, QTreeWidget, QTreeWidgetItem, QToolBar, QVBoxLayout, QWidget,
 )
 
 from .autostart import set_windows_autostart
 from .config import AppConfig
 from .controller import RecordingController
 from .hotkeys import GlobalHotkeys
-from .models import TranscriptSegment
+from .models import RadioTransmission, SystemType, TranscriptSegment
 from .settings import SettingsDialog
 from .storage import TranscriptStore, export_segments
+
+
+class WrappingTextDelegate(QStyledItemDelegate):
+    """Lets long transcript text increase the row height instead of being clipped."""
+
+    def sizeHint(self, option: QStyleOptionViewItem, index) -> QSize:  # type: ignore[override]
+        size = super().sizeHint(option, index)
+        if index.column() != 3:
+            return size
+        width = max(120, option.rect.width() - 12)
+        bounds = option.fontMetrics.boundingRect(
+            0, 0, width, 10_000, Qt.TextWordWrap, str(index.data() or "")
+        )
+        return QSize(size.width(), max(size.height(), bounds.height() + 10))
+
+
+class ReadOnlyDelegate(QStyledItemDelegate):
+    def createEditor(self, parent, option, index):  # type: ignore[override]
+        return None
 
 
 class MainWindow(QMainWindow):
@@ -26,7 +45,7 @@ class MainWindow(QMainWindow):
     def __init__(self, config: AppConfig) -> None:
         super().__init__()
         self.config = config
-        self.segments: list[TranscriptSegment] = []
+        self.segments: list[RadioTransmission] = []
         self.store: TranscriptStore | None = TranscriptStore() if config.save_history else None
         self.controller = RecordingController(config)
         self._quitting = False
@@ -39,8 +58,9 @@ class MainWindow(QMainWindow):
     def _build_ui(self) -> None:
         toolbar = QToolBar("Werkzeuge"); toolbar.setMovable(False); self.addToolBar(toolbar)
         export_action = QAction("Exportieren", self); export_action.triggered.connect(self.export)
+        reanalyze_action = QAction("Neu analysieren", self); reanalyze_action.triggered.connect(self.reanalyze)
         settings_action = QAction("Einstellungen", self); settings_action.triggered.connect(self.settings)
-        toolbar.addAction(export_action); toolbar.addAction(settings_action)
+        toolbar.addAction(export_action); toolbar.addAction(reanalyze_action); toolbar.addAction(settings_action)
         root = QWidget(); layout = QVBoxLayout(root); layout.setContentsMargins(20, 16, 20, 18)
         top = QHBoxLayout()
         self.start_button = QPushButton("●  Aufnahme starten"); self.start_button.setObjectName("primary")
@@ -60,16 +80,32 @@ class MainWindow(QMainWindow):
         preview_layout.addWidget(self.preview); layout.addWidget(preview_box)
         controls = QHBoxLayout()
         self.search = QLineEdit(); self.search.setPlaceholderText("Transkriptionen durchsuchen …"); self.search.setClearButtonEnabled(True)
+        self.system_filter = QComboBox()
+        self.system_filter.addItem("Alle", "all")
+        self.system_filter.addItem("Allgemeiner Funk", "radio")
+        self.system_filter.addItem("Mündliche Kommentare", "comment")
         self.copy_selected_button = QPushButton("Auswahl kopieren"); self.delete_selected_button = QPushButton("Auswahl löschen")
-        controls.addWidget(self.search, 1); controls.addWidget(self.copy_selected_button); controls.addWidget(self.delete_selected_button)
+        controls.addWidget(self.search, 1); controls.addWidget(QLabel("System")); controls.addWidget(self.system_filter)
+        controls.addWidget(self.copy_selected_button); controls.addWidget(self.delete_selected_button)
         layout.addLayout(controls)
-        self.table = QTableWidget(0, 5)
-        self.table.setHorizontalHeaderLabels(["Abschnitt", "Uhrzeit", "Dauer", "Transkription", "Aktionen"])
-        self.table.setSelectionBehavior(QTableWidget.SelectRows); self.table.setSelectionMode(QTableWidget.ExtendedSelection)
-        self.table.setAlternatingRowColors(True); self.table.verticalHeader().setVisible(False)
-        header = self.table.horizontalHeader(); header.setSectionResizeMode(3, QHeaderView.Stretch)
+        self.table = QTreeWidget()
+        self.table.setColumnCount(6)
+        self.table.setHeaderLabels(["Uhrzeit", "Sender", "Empfänger", "Nachricht", "Besondere Formen", ""])
+        self.table.setSelectionMode(QTreeWidget.ExtendedSelection)
+        self.table.setAlternatingRowColors(True)
+        self.table.setWordWrap(True)
+        self.table.setItemDelegateForColumn(3, WrappingTextDelegate(self.table))
+        for column in (0, 4, 5):
+            self.table.setItemDelegateForColumn(column, ReadOnlyDelegate(self.table))
+        header = self.table.header(); header.setSectionResizeMode(3, QHeaderView.Stretch)
         for column in (0, 1, 2, 4): header.setSectionResizeMode(column, QHeaderView.ResizeToContents)
-        layout.addWidget(self.table, 1)
+        header.setSectionResizeMode(5, QHeaderView.Fixed); self.table.setColumnWidth(5, 34)
+        self.original_table = QTreeWidget(); self.original_table.setColumnCount(2)
+        self.original_table.setHeaderLabels(["Uhrzeit", "Text"]); self.original_table.setWordWrap(True)
+        self.original_table.header().setSectionResizeMode(0, QHeaderView.ResizeToContents)
+        self.original_table.header().setSectionResizeMode(1, QHeaderView.Stretch)
+        tabs = QTabWidget(); tabs.addTab(self.table, "Auswertung"); tabs.addTab(self.original_table, "Original-Transkription")
+        layout.addWidget(tabs, 1)
         self.setCentralWidget(root)
 
     def _connect(self) -> None:
@@ -81,6 +117,7 @@ class MainWindow(QMainWindow):
         self.controller.elapsed_changed.connect(self._elapsed)
         self.controller.error.connect(lambda text: QMessageBox.critical(self, "FunkRecoder", text))
         self.search.textChanged.connect(self._filter)
+        self.system_filter.currentIndexChanged.connect(lambda: self._filter(self.search.text()))
         self.copy_selected_button.clicked.connect(self.copy_selected)
         self.delete_selected_button.clicked.connect(self.delete_selected)
         self.table.itemChanged.connect(self._item_changed)
@@ -109,69 +146,125 @@ class MainWindow(QMainWindow):
             self.hotkey_toggle.emit, self.hotkey_copy.emit,
         )
 
-    def add_segment(self, segment: TranscriptSegment) -> None:
+    def add_segment(self, segment: RadioTransmission) -> None:
         if self.store: segment.id = self.store.add(segment)
         self.segments.append(segment)
         self.table.blockSignals(True)
-        row = self.table.rowCount(); self.table.insertRow(row)
-        number = QTableWidgetItem(str(segment.number)); number.setData(Qt.UserRole, segment)
-        number.setFlags(number.flags() & ~Qt.ItemIsEditable)
-        time_item = QTableWidgetItem(segment.time_text); time_item.setFlags(time_item.flags() & ~Qt.ItemIsEditable)
-        duration = QTableWidgetItem(f"{segment.duration:.1f} s"); duration.setFlags(duration.flags() & ~Qt.ItemIsEditable)
-        text = QTableWidgetItem(segment.text)
-        self.table.setItem(row, 0, number); self.table.setItem(row, 1, time_item)
-        self.table.setItem(row, 2, duration); self.table.setItem(row, 3, text)
-        actions = QWidget(); buttons = QHBoxLayout(actions); buttons.setContentsMargins(2, 2, 2, 2)
-        copy = QPushButton("Kopieren"); delete = QPushButton("Löschen")
-        copy.clicked.connect(lambda _=False, s=segment: QApplication.clipboard().setText(s.text))
-        delete.clicked.connect(lambda _=False, s=segment: self.remove_segment(s))
-        buttons.addWidget(copy); buttons.addWidget(delete); self.table.setCellWidget(row, 4, actions)
+        is_comment = segment.system_type == SystemType.COMMENT
+        item = QTreeWidgetItem([segment.time_text, "" if is_comment else segment.sender,
+                                "" if is_comment else segment.recipient, segment.content,
+                                ", ".join(form.value for form in segment.special_forms), ""])
+        item.setData(0, Qt.UserRole, segment)
+        item.setFlags(item.flags() | Qt.ItemIsEditable)
+        self.table.addTopLevelItem(item)
+        self._add_copy_button(item)
+        original = QTreeWidgetItem([segment.time_text, segment.original_text])
+        original.setData(0, Qt.UserRole, segment); original.setFlags(original.flags() & ~Qt.ItemIsEditable)
+        self.original_table.addTopLevelItem(original)
         self.table.blockSignals(False)
         self._filter(self.search.text())
         if self.config.auto_scroll: self.table.scrollToBottom()
 
-    def remove_segment(self, segment: TranscriptSegment) -> None:
-        for row in range(self.table.rowCount()):
-            if self.table.item(row, 0).data(Qt.UserRole) is segment:
-                self.table.removeRow(row); break
+    def remove_segment(self, segment: RadioTransmission) -> None:
+        for widget in (self.table, self.original_table):
+            for row in range(widget.topLevelItemCount()):
+                if widget.topLevelItem(row).data(0, Qt.UserRole) is segment:
+                    widget.takeTopLevelItem(row); break
         if segment in self.segments: self.segments.remove(segment)
-        if self.store and segment.id is not None: self.store.delete(segment.id)
+        if self.store and segment.id is not None: self.store.delete_transmission(segment.id)
 
     def copy_selected(self) -> None:
-        rows = sorted({index.row() for index in self.table.selectionModel().selectedRows()})
-        if not rows:
-            return
-        QApplication.clipboard().setText("\n".join(self.table.item(row, 3).text() for row in rows))
+        values = [item.text(3) for item in self.table.selectedItems() if item.data(0, Qt.UserRole)]
+        if values: QApplication.clipboard().setText("\n".join(values))
 
     def delete_selected(self) -> None:
-        rows = sorted({index.row() for index in self.table.selectionModel().selectedRows()}, reverse=True)
-        for row in rows:
-            self.remove_segment(self.table.item(row, 0).data(Qt.UserRole))
+        segments = [item.data(0, Qt.UserRole) for item in self.table.selectedItems() if item.data(0, Qt.UserRole)]
+        for segment in segments: self.remove_segment(segment)
 
     def copy_last(self) -> None:
-        if self.segments: QApplication.clipboard().setText(self.segments[-1].text)
+        if self.segments:
+            item = self.segments[-1]
+            QApplication.clipboard().setText(item.content)
 
-    def _item_changed(self, item: QTableWidgetItem) -> None:
-        if item.column() != 3: return
-        segment = self.table.item(item.row(), 0).data(Qt.UserRole)
-        segment.text = item.text()
-        if self.store and segment.id is not None: self.store.update(segment.id, segment.text)
+    def _add_copy_button(self, item: QTreeWidgetItem) -> None:
+        button = QPushButton()
+        icon = QIcon.fromTheme("edit-copy")
+        if icon.isNull():
+            button.setText("⧉")
+        else:
+            button.setIcon(icon)
+        button.setToolTip("Text kopieren")
+        button.setFlat(True); button.setFixedSize(28, 28)
+        button.clicked.connect(lambda _checked=False, row=item: QApplication.clipboard().setText(row.text(3)))
+        self.table.setItemWidget(item, 5, button)
+
+    def _item_changed(self, item: QTreeWidgetItem, column: int) -> None:
+        segment = item.data(0, Qt.UserRole)
+        if not segment: return
+        if column == 1: segment.sender, segment.sender_locked = item.text(1), True
+        elif column == 2: segment.recipient, segment.recipient_locked = item.text(2), True
+        elif column == 3:
+            segment.content, segment.content_locked = item.text(3), True
+        else: return
+        segment.source = "manual"
+        if self.store: self.store.update_transmission(segment)
 
     def _filter(self, query: str) -> None:
         query = query.casefold().strip()
-        for row in range(self.table.rowCount()):
-            self.table.setRowHidden(row, query not in self.table.item(row, 3).text().casefold())
+        selected_type = str(self.system_filter.currentData())
+        for i in range(self.table.topLevelItemCount()):
+            item = self.table.topLevelItem(i); segment = item.data(0, Qt.UserRole)
+            type_match = selected_type == "all" or segment.system_type.value == selected_type
+            text_match = any(query in item.text(c).casefold() for c in (1, 2, 3, 4))
+            item.setHidden(not (type_match and text_match))
 
     def export(self) -> None:
+        label, ok = QInputDialog.getItem(
+            self, "Text für Export", "Zu exportierende Textfassung",
+            ["Beide Textfassungen", "Aufbereiteter Text", "Originaltranskript"], 0, False,
+        )
+        if not ok: return
+        text_mode = {"Beide Textfassungen": "both", "Aufbereiteter Text": "processed",
+                     "Originaltranskript": "original"}[label]
         filename, chosen = QFileDialog.getSaveFileName(self, "Transkriptionen exportieren", "transkription.txt", "Text (*.txt);;CSV (*.csv);;JSON (*.json)")
         if not filename: return
         path = Path(filename)
         if not path.suffix:
             path = path.with_suffix({"Text (*.txt)": ".txt", "CSV (*.csv)": ".csv", "JSON (*.json)": ".json"}.get(chosen, ".txt"))
         try:
-            export_segments(path, self.segments); self.statusBar().showMessage(f"Exportiert: {path}", 5000)
+            export_segments(path, self.segments, text_mode); self.statusBar().showMessage(f"Exportiert: {path}", 5000)
         except Exception as exc:
             QMessageBox.critical(self, "Export fehlgeschlagen", str(exc))
+
+    def reanalyze(self) -> None:
+        analyzer = self.controller._build_analyzer()
+        updated: list[RadioTransmission] = []
+        for old in self.segments:
+            fresh = analyzer.analyze(TranscriptSegment(
+                old.number, old.started_at, old.duration, old.original_text, old.id
+            ))
+            fresh.id = old.id
+            if old.sender_locked: fresh.sender, fresh.sender_locked = old.sender, True
+            if old.recipient_locked: fresh.recipient, fresh.recipient_locked = old.recipient, True
+            if old.content_locked: fresh.content, fresh.content_locked = old.content, True
+            if self.store: self.store.update_transmission(fresh)
+            updated.append(fresh)
+        self.segments = []
+        self.table.clear(); self.original_table.clear()
+        for item in updated:
+            self.segments.append(item)
+            self.table.blockSignals(True)
+            is_comment = item.system_type == SystemType.COMMENT
+            child = QTreeWidgetItem([item.time_text, "" if is_comment else item.sender,
+                                     "" if is_comment else item.recipient, item.content,
+                                     ", ".join(form.value for form in item.special_forms), ""])
+            child.setData(0, Qt.UserRole, item); child.setFlags(child.flags() | Qt.ItemIsEditable)
+            self.table.addTopLevelItem(child)
+            self._add_copy_button(child)
+            original = QTreeWidgetItem([item.time_text, item.original_text]); original.setData(0, Qt.UserRole, item)
+            original.setFlags(original.flags() & ~Qt.ItemIsEditable); self.original_table.addTopLevelItem(original)
+            self.table.blockSignals(False)
+        self.statusBar().showMessage("Neu analysiert; manuell geschützte Felder wurden beibehalten.", 6000)
 
     def settings(self) -> None:
         was_persisting = self.config.save_history

@@ -8,3 +8,4 @@ onnxruntime>=1.16,<2
 torch>=2.2,<3
 pynput>=1.7,<2
 huggingface-hub>=0.26,<2
+llama-cpp-python>=0.3,<1

@@ -45,6 +45,12 @@ class AppConfig:
     hotkey_toggle: str = "<ctrl>+<alt>+r"
     hotkey_copy: str = "<ctrl>+<alt>+c"
     autostart: bool = False
+    radio_region: str = "baden_wuerttemberg"
+    context_timeout: int = 60
+    analysis_model_enabled: bool = False
+    analysis_model_path: str = ""
+    analysis_model_repo: str = "bartowski/Llama-3.2-1B-Instruct-GGUF"
+    analysis_model_file: str = "Llama-3.2-1B-Instruct-Q4_K_M.gguf"
 
     @classmethod
     def load(cls) -> "AppConfig":
@@ -53,6 +59,8 @@ class AppConfig:
             return cls()
         try:
             raw = json.loads(path.read_text(encoding="utf-8"))
+            if "context_timeout" not in raw and "dialog_timeout" in raw:
+                raw["context_timeout"] = raw["dialog_timeout"]
             allowed = {f.name for f in fields(cls)}
             return cls(**{k: v for k, v in raw.items() if k in allowed})
         except (OSError, ValueError, TypeError):

@@ -1,0 +1,93 @@
+scope,tkz,abbreviations,description,keywords
+alle,00,FEST,Ortsfester Funkteilnehmer,einhundert|ortsfest
+feuerwehr,10,KdoW,Kommandowagen,kommandowagen
+feuerwehr,11,ELW 1,Einsatzleitwagen 1,einsatzleitwagen
+feuerwehr,12,ELW 2,Einsatzleitwagen 2,einsatzleitwagen
+feuerwehr,19,,Sonstige Führungsfahrzeuge,führung
+feuerwehr,20,TroTLF 16,Pulverlöschfahrzeug,pulverlösch
+feuerwehr,21,TLF 8/8|TLF 8/18,Tanklöschfahrzeug,tanklöschfahrzeug
+feuerwehr,22,TLF 16/24-Tr,Tanklöschfahrzeug,tanklöschfahrzeug
+feuerwehr,23,TLF 16/25,Tanklöschfahrzeug,tanklöschfahrzeug
+feuerwehr,24,TLF 16/45|TLF 20/40,Tanklöschfahrzeug,tanklöschfahrzeug
+feuerwehr,25,TLF 20/40-SL,Tanklöschfahrzeug Sonderlöschmittel,tanklöschfahrzeug|sonderlöschmittel
+feuerwehr,26,TLF 24/48,Tanklöschfahrzeug,tanklöschfahrzeug
+feuerwehr,29,,Sonstiges Tanklöschfahrzeug,tanklöschfahrzeug
+feuerwehr,31,DLA(K) 12/9|DL 18|DL 16/4,Hubrettungsfahrzeug,drehleiter
+feuerwehr,32,DLA(K) 18/12|DL 22|DL 24,Hubrettungsfahrzeug,drehleiter
+feuerwehr,33,DLA(K) 23/12|DL 30,Hubrettungsfahrzeug,drehleiter
+feuerwehr,34,DL(K),Sonderdrehleiter,drehleiter
+feuerwehr,35,TGM,Teleskopgelenkmast,teleskopgelenkmast
+feuerwehr,36,TGM,Teleskopgelenkmast,teleskopgelenkmast
+feuerwehr,40,StLF 10/6|MLF,Staffel-/Mittleres Löschfahrzeug,löschfahrzeug
+feuerwehr,41,LF 8,Löschgruppenfahrzeug,löschgruppenfahrzeug
+feuerwehr,42,LF 8/6|LF 10/6|LF 10,Löschgruppenfahrzeug,löschgruppenfahrzeug
+feuerwehr,43,HLF 10/6|HLF 10,Hilfeleistungslöschgruppenfahrzeug,hilfeleistungslöschgruppenfahrzeug
+feuerwehr,44,LF 16|LF 16/12|LF 20/16|LF 20,Löschgruppenfahrzeug,löschgruppenfahrzeug
+feuerwehr,45,LF 16-TS|LF KatS|LF 20 KatS,Löschfahrzeug Katastrophenschutz,löschfahrzeug|katastrophenschutz
+feuerwehr,46,LF 24|HLF 20/16|HLF 20,Lösch-/Hilfeleistungslöschgruppenfahrzeug,löschfahrzeug
+feuerwehr,47,TSF,Tragkraftspritzenfahrzeug,tragkraftspritzenfahrzeug
+feuerwehr,48,TSF-W|KLF,Tragkraftspritzen-/Kleinlöschfahrzeug,tragkraftspritzenfahrzeug|kleinlöschfahrzeug
+feuerwehr,50,VRW|VGW,Vorausrüst-/Vorausgerätewagen,rüstwagen|gerätewagen
+feuerwehr,51,RW 1,Rüstwagen 1,rüstwagen
+feuerwehr,52,RW 2|RW|AB-Rüst,Rüstwagen/Abrollbehälter Rüst,rüstwagen
+feuerwehr,54,GW-G2|GW-G|AB-G,Gerätewagen/Abrollbehälter Gefahrgut,gefahrgut
+feuerwehr,55,GW-G1|GW-Öl,Gerätewagen Gefahrgut/Öl,gefahrgut|öl
+feuerwehr,56,GW-A|GW-AS|AB-A,Atem-/Strahlenschutz,atemschutz|strahlenschutz
+feuerwehr,57,GW-S,Gerätewagen Strahlenschutz,strahlenschutz
+feuerwehr,58,GW-W,Gerätewagen Wasserrettung,wasserrettung
+feuerwehr,61,SW 1000,Schlauchwagen 1000,schlauchwagen
+feuerwehr,62,SW 2000|SW-KatS|AB-S,Schlauchwagen/Abrollbehälter Schlauch,schlauchwagen
+feuerwehr,63,AB-WFS,Abrollbehälter Wasserfördersystem,wasserfördersystem
+feuerwehr,64,WLF 18t,Wechselladerfahrzeug 18t,wechselladerfahrzeug
+feuerwehr,65,WLF 26t,Wechselladerfahrzeug 26t,wechselladerfahrzeug
+feuerwehr,70,FWK 30,Feuerwehrkran 30t,feuerwehrkran
+feuerwehr,71,FWK,Feuerwehrkran ab 45t,feuerwehrkran
+feuerwehr,72,KEF,Kleineinsatzfahrzeug,kleineinsatzfahrzeug
+feuerwehr,73,GW-L1|GW-T,Gerätewagen Logistik/Transport bis 9t,logistik|transport
+feuerwehr,74,LKW|GW-T|GW-L2|GW-L KatS,Lastkraft-/Logistikfahrzeug,logistik|lastkraftwagen
+feuerwehr,77,RTB 2,Rettungsboot Typ 2,rettungsboot
+feuerwehr,78,FLB,Feuerlöschboot,feuerlöschboot
+feuerwehr,79,MZB,Mehrzweckboot,mehrzweckboot
+rettungsdienst,10,KdoW,Kommandowagen,kommandowagen
+rettungsdienst,11,ELW 1,Einsatzleitwagen 1,einsatzleitwagen
+rettungsdienst,12,ELW 2,Einsatzleitwagen 2,einsatzleitwagen
+rettungsdienst,14,MZF,Mehrzweckfahrzeug,mehrzweckfahrzeug
+rettungsdienst,15,Funkkoffer,Mobile Funkstelle,funkkoffer|mobiles funkgerät
+rettungsdienst,16,HRT,Handsprechfunkgerät,handsprechfunkgerät
+rettungsdienst,17,PKW|FuKW,Personen-/Funkkraftwagen,personenkraftwagen|funkkraftwagen
+rettungsdienst,18,FmKW|FüKW,Fernmelde-/Führungskraftwagen,fernmelde|führung
+rettungsdienst,19,MTW,Mannschaftstransportwagen,mannschaftstransportwagen
+rettungsdienst,23,AW|RTW Ber.,Arztwagen/Rettungswagen Bereitschaft,arztwagen|bereitschaft
+rettungsdienst,24,ATrKW,Arzttruppkraftwagen,arzttrupp
+rettungsdienst,25,KTW A,Krankentransportwagen Typ A Bereitschaft,krankentransport
+rettungsdienst,26,KTW B,Notfall-Krankentransportwagen Typ B,notfall krankentransport
+rettungsdienst,27,KTW 4,Krankentransportwagen mit vier Tragen,krankentransport
+rettungsdienst,28,GW San,Gerätewagen Sanität,sanität
+rettungsdienst,29,GW Beh,Gerätewagen Behandlung,behandlung
+hilfsorganisation,31,LKW,Lastkraftwagen Betreuung,betreuung
+hilfsorganisation,38,GW Bt,Gerätewagen Betreuung,betreuung
+hilfsorganisation,41,EGF,Einsatzgruppen-Fahrzeug,einsatzgruppe
+hilfsorganisation,42,HvO,Helfer-vor-Ort-Fahrzeug,helfer vor ort
+hilfsorganisation,53,LKW,Lastkraftwagen,lastkraftwagen
+hilfsorganisation,57,GW LOG,Gerätewagen Logistik,logistik
+hilfsorganisation,58,GW TuS,Gerätewagen Technik und Sicherheit,technik|sicherheit
+hilfsorganisation,60,AB-MANV,Abrollbehälter MANV,massenanfall|manv
+hilfsorganisation,61,AB-MedTech,Abrollbehälter Medizintechnik,medizintechnik
+hilfsorganisation,62,AB-NotFS,Abrollbehälter Notfallstation,notfallstation
+hilfsorganisation,64,WLF 18t,Wechselladerfahrzeug 18t,wechselladerfahrzeug
+hilfsorganisation,65,WLF 26t,Wechselladerfahrzeug 26t,wechselladerfahrzeug
+rettungsdienst,80,NAselbst,Selbstfahrender Notarzt,notarzt
+rettungsdienst,81,NAW,Notarztwagen,notarztwagen
+rettungsdienst,82,NEF,Notarzt-Einsatzfahrzeug,notarzt
+rettungsdienst,83,RTW,Rettungswagen,rettungswagen
+rettungsdienst,84,RTH|ITH,Rettungs-/Intensivtransporthubschrauber,rettungshubschrauber|intensivtransporthubschrauber
+rettungsdienst,85,KTW,Krankentransportwagen,krankentransportwagen
+rettungsdienst,86,ITW,Intensivtransportwagen,intensivtransportwagen
+rettungsdienst,87,RTW-S,Schwerlast-Rettungswagen,schwerlast
+wasser_berg_rettung,91,GW-W|WRF-T,Gerätewagen Wasserrettung/Wasserrettungsfahrzeug Tauchen,wasserrettung|tauchen
+wasser_berg_rettung,92,SRGF|WRF,Strömungsrettergruppen-/Wasserrettungsfahrzeug,strömungsretter|wasserrettung
+wasser_berg_rettung,93,BGF|WRF-B,Bootsgruppen-/Wasserrettungsfahrzeug Boot,boot|wasserrettung
+wasser_berg_rettung,94,MRB,Motorrettungsboot,motorrettungsboot
+wasser_berg_rettung,96,BrgRF,Bergrettungsfahrzeug,bergrettung
+wasser_berg_rettung,97,BrgRF-gl,Geländegängiges Bergrettungsfahrzeug,bergrettung|geländegängig
+

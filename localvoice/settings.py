@@ -1,20 +1,24 @@
 from __future__ import annotations
 
 import threading
+import json
 
 import sounddevice as sd
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
-    QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout,
-    QLabel, QLineEdit, QMessageBox, QPushButton, QSpinBox, QTabWidget,
+    QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout, QHBoxLayout,
+    QLabel, QLineEdit, QMessageBox, QPushButton, QSpinBox, QTabWidget, QTableWidget,
+    QTableWidgetItem,
     QVBoxLayout, QWidget,
 )
 
-from .config import AppConfig
+from .config import AppConfig, data_dir
+from .radio_plan import available_regions
 
 
 class SettingsDialog(QDialog):
     model_downloaded = Signal(str, object)
+    analysis_model_downloaded = Signal(str, object)
 
     def __init__(self, config: AppConfig, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -24,11 +28,13 @@ class SettingsDialog(QDialog):
         tabs = QTabWidget()
         tabs.addTab(self._audio_tab(), "Audio & Erkennung")
         tabs.addTab(self._model_tab(), "Modell")
+        tabs.addTab(self._callsign_tab(), "Rufnamen")
         tabs.addTab(self._general_tab(), "Allgemein")
         buttons = QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Cancel)
         buttons.accepted.connect(self._save)
         buttons.rejected.connect(self.reject)
         self.model_downloaded.connect(self._download_finished)
+        self.analysis_model_downloaded.connect(self._analysis_download_finished)
         layout = QVBoxLayout(self)
         layout.addWidget(tabs)
         layout.addWidget(buttons)
@@ -62,6 +68,16 @@ class SettingsDialog(QDialog):
         form.addRow("Sprechpause", self.pause)
         form.addRow("VAD-Schwelle", self.threshold)
         form.addRow("Mindestsprachdauer", self.min_speech)
+        self.radio_region = QComboBox()
+        for region in available_regions(data_dir() / "radio_plans"):
+            label = "Baden-Württemberg" if region == "baden_wuerttemberg" else region.replace("_", " ").title()
+            self.radio_region.addItem(label, region)
+        region_index = self.radio_region.findData(self.config.radio_region)
+        self.radio_region.setCurrentIndex(max(0, region_index))
+        self.context_timeout = QSpinBox(); self.context_timeout.setRange(10, 600)
+        self.context_timeout.setSuffix(" s"); self.context_timeout.setValue(self.config.context_timeout)
+        form.addRow("Bundesland", self.radio_region)
+        form.addRow("Funkkontext-Timeout", self.context_timeout)
         return page
 
     def _model_tab(self) -> QWidget:
@@ -84,8 +100,88 @@ class SettingsDialog(QDialog):
         form.addRow("Rechentyp", self.compute)
         form.addRow(self.download_model)
         form.addRow(self.download_status)
+        self.analysis_enabled = QCheckBox("Optionales lokales GGUF-Analysemodell verwenden")
+        self.analysis_enabled.setChecked(self.config.analysis_model_enabled)
+        self.analysis_path = QLineEdit(self.config.analysis_model_path)
+        self.analysis_path.setPlaceholderText("Pfad zur lokalen .gguf-Datei")
+        self.analysis_preset = QComboBox()
+        self.analysis_preset.addItem("Llama 3.2 1B – Q4_K_M (ca. 0,8 GB)", (
+            "bartowski/Llama-3.2-1B-Instruct-GGUF", "Llama-3.2-1B-Instruct-Q4_K_M.gguf"))
+        self.analysis_preset.addItem("Benutzerdefiniertes Hugging-Face-Modell", None)
+        self.analysis_repo = QLineEdit(self.config.analysis_model_repo)
+        self.analysis_repo.setPlaceholderText("Anbieter/Repository")
+        self.analysis_file = QLineEdit(self.config.analysis_model_file)
+        self.analysis_file.setPlaceholderText("Modelldatei.gguf")
+        recommended = self.analysis_preset.itemData(0)
+        if (self.config.analysis_model_repo, self.config.analysis_model_file) != recommended:
+            self.analysis_preset.setCurrentIndex(1)
+        self._apply_analysis_preset()
+        self.analysis_download = QPushButton("GGUF-Modell herunterladen und verwenden")
+        self.analysis_download.clicked.connect(self._download_analysis_model)
+        self.analysis_download_status = QLabel("")
+        self.analysis_download_status.setWordWrap(True)
+        self.analysis_preset.currentIndexChanged.connect(self._apply_analysis_preset)
+        form.addRow(self.analysis_enabled)
+        form.addRow("Download-Auswahl", self.analysis_preset)
+        form.addRow("Hugging Face", self.analysis_repo)
+        form.addRow("GGUF-Datei", self.analysis_file)
+        form.addRow(self.analysis_download)
+        form.addRow(self.analysis_download_status)
+        form.addRow("GGUF-Modell", self.analysis_path)
         form.addRow(info)
         return page
+
+    def _apply_analysis_preset(self) -> None:
+        preset = self.analysis_preset.currentData()
+        custom = preset is None
+        self.analysis_repo.setReadOnly(not custom)
+        self.analysis_file.setReadOnly(not custom)
+        if preset:
+            self.analysis_repo.setText(preset[0])
+            self.analysis_file.setText(preset[1])
+
+    def _download_analysis_model(self) -> None:
+        repo_id = self.analysis_repo.text().strip()
+        filename = self.analysis_file.text().strip()
+        self.analysis_download.setEnabled(False)
+        self.analysis_download_status.setText(
+            "GGUF-Modell wird heruntergeladen … Dies kann je nach Modell mehrere Minuten dauern."
+        )
+
+        def download() -> None:
+            error: Exception | None = None
+            local_path = ""
+            try:
+                from .model_download import download_gguf
+                local_path = str(download_gguf(repo_id, filename, data_dir() / "models"))
+            except Exception as exc:
+                error = exc
+            self.analysis_model_downloaded.emit(local_path, error)
+
+        threading.Thread(target=download, name="gguf-model-download", daemon=True).start()
+
+    def _analysis_download_finished(self, local_path: str, error: object) -> None:
+        self.analysis_download.setEnabled(True)
+        if error is not None:
+            self.analysis_download_status.setText("Download des GGUF-Modells fehlgeschlagen.")
+            QMessageBox.critical(self, "FunkRecoder", f"GGUF-Modell konnte nicht geladen werden:\n{error}")
+            return
+        self.analysis_path.setText(local_path)
+        self.analysis_enabled.setChecked(True)
+        self.config.analysis_model_enabled = True
+        self.config.analysis_model_path = local_path
+        self.config.analysis_model_repo = self.analysis_repo.text().strip()
+        self.config.analysis_model_file = self.analysis_file.text().strip()
+        try:
+            self.config.save()
+        except OSError as exc:
+            self.analysis_download_status.setText(
+                "Modell geladen, die Auswahl konnte jedoch nicht dauerhaft gespeichert werden."
+            )
+            QMessageBox.warning(self, "FunkRecoder", f"Modell geladen, Einstellung nicht gespeichert:\n{exc}")
+            return
+        self.analysis_download_status.setText("Das GGUF-Modell ist lokal verfügbar und ausgewählt.")
+        QMessageBox.information(self, "FunkRecoder", "Das Analysemodell wurde vollständig heruntergeladen.")
 
     def _download_selected_model(self) -> None:
         model_name = self.model.currentText().strip() or "small"
@@ -135,14 +231,65 @@ class SettingsDialog(QDialog):
         form.addRow("Hotkey letzten Text kopieren", self.copy_key)
         return page
 
+    def _callsign_tab(self) -> QWidget:
+        page = QWidget(); layout = QVBoxLayout(page)
+        info = QLabel(
+            "Synonyme als Wortpaar speichern: links steht die erkannte Schreibweise, "
+            "rechts der Rufname, der in der Auswertung angezeigt werden soll."
+        )
+        info.setWordWrap(True); layout.addWidget(info)
+        self.callsigns = QTableWidget(0, 2)
+        self.callsigns.setHorizontalHeaderLabels(["Erkannte Schreibweise / Synonym", "Angezeigter Rufname"])
+        self.callsigns.horizontalHeader().setStretchLastSection(True)
+        try:
+            raw = json.loads((data_dir() / "callsigns.json").read_text(encoding="utf-8"))
+            for item in raw:
+                name = str(item.get("name", "")).strip()
+                for alias in item.get("aliases", []):
+                    self._add_callsign_row(str(alias), name)
+        except (OSError, ValueError, TypeError):
+            pass
+        if self.callsigns.rowCount() == 0:
+            self._add_callsign_row()
+        layout.addWidget(self.callsigns)
+        controls = QHBoxLayout()
+        add_pair = QPushButton("Wortpaar hinzufügen")
+        remove_pair = QPushButton("Ausgewählte entfernen")
+        add_pair.clicked.connect(lambda: self._add_callsign_row())
+        remove_pair.clicked.connect(self._remove_callsign_rows)
+        controls.addWidget(add_pair); controls.addWidget(remove_pair); controls.addStretch()
+        layout.addLayout(controls)
+        return page
+
+    def _add_callsign_row(self, alias: str = "", name: str = "") -> None:
+        row = self.callsigns.rowCount()
+        self.callsigns.insertRow(row)
+        self.callsigns.setItem(row, 0, QTableWidgetItem(alias))
+        self.callsigns.setItem(row, 1, QTableWidgetItem(name))
+        if not alias and not name:
+            self.callsigns.setCurrentCell(row, 0)
+
+    def _remove_callsign_rows(self) -> None:
+        rows = sorted({index.row() for index in self.callsigns.selectedIndexes()}, reverse=True)
+        for row in rows:
+            self.callsigns.removeRow(row)
+        if self.callsigns.rowCount() == 0:
+            self._add_callsign_row()
+
     def _save(self) -> None:
         self.config.microphone = str(self.microphone.currentData())
         self.config.pause_seconds = self.pause.value()
         self.config.vad_threshold = self.threshold.value()
         self.config.min_speech_ms = self.min_speech.value()
+        self.config.radio_region = str(self.radio_region.currentData())
+        self.config.context_timeout = self.context_timeout.value()
         self.config.model = self.model.currentText().strip() or "small"
         self.config.device = self.device.currentText()
         self.config.compute_type = self.compute.currentText()
+        self.config.analysis_model_enabled = self.analysis_enabled.isChecked()
+        self.config.analysis_model_path = self.analysis_path.text().strip()
+        self.config.analysis_model_repo = self.analysis_repo.text().strip()
+        self.config.analysis_model_file = self.analysis_file.text().strip()
         self.config.theme = str(self.theme.currentData())
         self.config.save_history = self.persist.isChecked()
         self.config.close_to_tray = self.close_tray.isChecked()
@@ -150,4 +297,14 @@ class SettingsDialog(QDialog):
         self.config.hotkey_toggle = self.toggle_key.text().strip()
         self.config.hotkey_copy = self.copy_key.text().strip()
         self.config.save()
+        entries = []
+        for row in range(self.callsigns.rowCount()):
+            alias_item = self.callsigns.item(row, 0)
+            name_item = self.callsigns.item(row, 1)
+            alias = alias_item.text().strip() if alias_item else ""
+            name = name_item.text().strip() if name_item else ""
+            if alias and name: entries.append({"name": name, "aliases": [alias]})
+        (data_dir() / "callsigns.json").write_text(
+            json.dumps(entries, ensure_ascii=False, indent=2), encoding="utf-8"
+        )
         self.accept()

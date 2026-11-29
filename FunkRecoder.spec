@@ -2,7 +2,8 @@
 from PyInstaller.utils.hooks import collect_all, collect_dynamic_libs
 
 datas, binaries, hiddenimports = [], [], []
-for package in ("faster_whisper", "ctranslate2", "silero_vad", "onnxruntime", "sounddevice", "pynput"):
+datas.append(("localvoice/data", "localvoice/data"))
+for package in ("faster_whisper", "ctranslate2", "silero_vad", "onnxruntime", "sounddevice", "pynput", "llama_cpp"):
     d, b, h = collect_all(package)
     datas += d; binaries += b; hiddenimports += h
 binaries += collect_dynamic_libs("torch")
