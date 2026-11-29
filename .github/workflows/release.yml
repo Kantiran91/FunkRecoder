@@ -18,9 +18,6 @@ jobs:
           - os: windows-latest
             artifact: FunkRecoder-Windows-x64
             package: FunkRecoder-Windows-x64.zip
-          - os: macos-14
-            artifact: FunkRecoder-macOS-arm64
-            package: FunkRecoder-macOS-arm64.tar.gz
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -42,9 +39,6 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: Compress-Archive -Path dist/FunkRecoder.exe -DestinationPath FunkRecoder-Windows-x64.zip
-      - name: macOS-Paket erstellen
-        if: runner.os == 'macOS'
-        run: tar -C dist -czf FunkRecoder-macOS-arm64.tar.gz FunkRecoder
       - name: Artefakt hochladen
         uses: actions/upload-artifact@v4
         with:
