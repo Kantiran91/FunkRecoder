@@ -3,7 +3,6 @@ from __future__ import annotations
 import threading
 import json
 
-import sounddevice as sd
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout, QHBoxLayout,
@@ -47,6 +46,8 @@ class SettingsDialog(QDialog):
         self.microphone = QComboBox()
         self.microphone.addItem("Systemstandard", "")
         try:
+            import sounddevice as sd
+
             for index, device in enumerate(sd.query_devices()):
                 if device["max_input_channels"] > 0:
                     self.microphone.addItem(f"{device['name']} ({index})", index)

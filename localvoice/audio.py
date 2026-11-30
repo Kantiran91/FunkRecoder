@@ -10,7 +10,6 @@ from datetime import datetime
 from typing import Callable
 
 import numpy as np
-import sounddevice as sd
 
 log = logging.getLogger(__name__)
 SAMPLE_RATE = 16_000
@@ -30,10 +29,12 @@ class AudioCapture:
         self.device = device if device not in (None, "") else None
         self.on_level = on_level
         self.queue: queue.Queue[AudioBlock | None] = queue.Queue(maxsize=600)
-        self.stream: sd.InputStream | None = None
+        self.stream: object | None = None
         self.dropped_blocks = 0
 
     def start(self) -> None:
+        import sounddevice as sd
+
         self.dropped_blocks = 0
         self.stream = sd.InputStream(
             device=self.device, samplerate=SAMPLE_RATE, channels=1, dtype="float32",
@@ -41,7 +42,7 @@ class AudioCapture:
         )
         self.stream.start()
 
-    def _callback(self, indata: np.ndarray, frames: int, time_info: object, status: sd.CallbackFlags) -> None:
+    def _callback(self, indata: np.ndarray, frames: int, time_info: object, status: object) -> None:
         if status:
             log.warning("Audio-Status: %s", status)
         samples = indata[:, 0].copy()
@@ -55,8 +56,8 @@ class AudioCapture:
 
     def stop(self) -> None:
         if self.stream is not None:
-            self.stream.stop()
-            self.stream.close()
+            self.stream.stop()  # type: ignore[attr-defined]
+            self.stream.close()  # type: ignore[attr-defined]
             self.stream = None
         # Sentinel is queued after PortAudio stopped: all preceding audio is processed first.
         self.queue.put(None)
